@@ -4,10 +4,65 @@ void chip8_init(Chip8 *interpreter) {
     memset(interpreter, 0, sizeof(*interpreter));
     interpreter->stackPointer = CHIP8_MEMORY_SIZE;
     interpreter->pc = 0x0200;
+    interpreter->clockRate = 700;
 }
 
 byte chip8_map_keypad(SDL_Scancode key) {
     byte keyMapped;
+
+    /*switch(key) {
+        case SDL_SCANCODE_1:
+            keyMapped = 1;
+            break;
+        case SDL_SCANCODE_2:
+            keyMapped = 2;
+            break;
+        case SDL_SCANCODE_3:
+            keyMapped = 3;
+            break;
+        case SDL_SCANCODE_4:
+            keyMapped = 0xC;
+            break;
+        case SDL_SCANCODE_Q:
+            keyMapped = 4;
+            break;
+        case SDL_SCANCODE_W:
+            keyMapped = 5;
+            break;
+        case SDL_SCANCODE_E:
+            keyMapped = 6;
+            break;
+        case SDL_SCANCODE_R:
+            keyMapped = 0xD;
+            break;
+        case SDL_SCANCODE_A:
+            keyMapped = 7;
+            break;
+        case SDL_SCANCODE_S:
+            keyMapped = 8;
+            break;
+        case SDL_SCANCODE_D:
+            keyMapped = 9;
+            break;
+        case SDL_SCANCODE_F:
+            keyMapped = 0xE;
+            break;
+        case SDL_SCANCODE_Z:
+            keyMapped = 0xA;
+            break;
+        case SDL_SCANCODE_X:
+            keyMapped = 0;
+            break;
+        case SDL_SCANCODE_C:
+            keyMapped = 0xB;
+            break;
+        case SDL_SCANCODE_V:
+            keyMapped = 0xF;
+            break;
+        default:
+            keyMapped = CHIP8_KEY_NONE;
+            break;
+    }*/
 
     switch(key) {
         case SDL_SCANCODE_1:
@@ -79,14 +134,13 @@ stmt16_t chip8_fetch(Chip8* interpreter) {
     return statement;
 }
 
-void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, bool* areKeysPressed) {
+void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, byte* keyRegistered, byte keyPressed) {
     addr16_t poppedValue;
     uint16_t immediate;
     uint8_t randomNumber;
     byte carry;
     byte sum;
     byte subtraction;
-    byte key = CHIP8_KEY_NONE;
 
     byte n0 = statement & 0x0F;                    // bit 3..0
     byte n1 = (statement >> 4) & 0x0F;             // bit 7..4
@@ -252,13 +306,12 @@ void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, bool* areKey
         } case 0xE: {
             switch(statement & 0x00FF) {
                 case 0x9E: {
-                    key = interpreter->registerFile[n2];
-                    if(key < CHIP8_KEYS_NUM && areKeysPressed[key])
+                    if(keyPressed == interpreter->registerFile[n2]) {
                         interpreter->pc += 2;
+                    }
                     break;
                 } case 0xA1: {
-                    key = interpreter->registerFile[n2];
-                    if(key < CHIP8_KEYS_NUM && !areKeysPressed[key]) {
+                    if(keyPressed != interpreter->registerFile[n2]) {
                         interpreter->pc += 2;
                     }
                     break;
@@ -280,17 +333,11 @@ void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, bool* areKey
                     interpreter->indexRegister += interpreter->registerFile[n2];
                     break;
                 } case 0x0A: {
-                    for(int i = 0; i < CHIP8_KEYS_NUM; i++) {
-                        if(areKeysPressed[i]) {
-                            key = i;
-                            break;
-                        }
-                    }
-
-                    if(key == CHIP8_KEY_NONE) {
+                    if(*keyRegistered == CHIP8_KEY_NONE) {
                         interpreter->pc -= 2;
                     } else {
-                        interpreter->registerFile[n2] = key;
+                        interpreter->registerFile[n2] = *keyRegistered;
+                        *keyRegistered = CHIP8_KEY_NONE;
                     }
                     break;
                 } case 0x29: {

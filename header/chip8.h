@@ -31,6 +31,7 @@ typedef uint16_t stmt16_t;
 typedef struct {
     bool screen[CHIP8_SCREEN_SIZE];
     byte memory[CHIP8_MEMORY_SIZE];
+    uint16_t clockRate;
     byte registerFile[CHIP8_REGISTERS_NUM];
     byte delayTimer;
     byte soundTimer;
@@ -43,7 +44,7 @@ typedef struct {
 byte chip8_map_keypad(SDL_Scancode key);
 void chip8_init(Chip8* interpreter);
 stmt16_t chip8_fetch(Chip8* interpreter);
-void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, bool* areKeysPressed);
+void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, byte* keyRegistered, byte keyPressed);
 void chip8_initTimers(Chip8* interpreter, double* timerAccumulator);
 void chip8_updateTimers(Chip8* interpreter, double* timerAccumulator, double dt_seconds);
 

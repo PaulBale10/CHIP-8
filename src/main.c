@@ -31,16 +31,10 @@ int main() {
     double previousTime = getNow();
     double currentTime;
     double dt;
-    Chip8 interpreter; chip8_init(&interpreter);
     stmt16_t statement;
-
-    byte key;
-    bool areKeysPressed[CHIP8_KEYS_NUM] = {
-        0, 0, 0, 0,
-        0, 0, 0, 0,
-        0, 0, 0, 0,
-        0, 0, 0, 0
-    };
+    byte keyPressed = CHIP8_KEY_NONE;
+    byte keyRegistered = CHIP8_KEY_NONE;
+    Chip8 interpreter; chip8_init(&interpreter);
 
     char inputName[100];
     char filePath[128];
@@ -86,7 +80,7 @@ int main() {
     }
     
     while(run) {
-        while (SDL_PollEvent(&event)) {
+        while(SDL_PollEvent(&event)) {
             if(event.type == SDL_QUIT) {
                 run = false;
             }
@@ -94,23 +88,25 @@ int main() {
                 if(event.key.keysym.sym == SDLK_ESCAPE) {
                     run = false;
                 } else {
-                    key = chip8_map_keypad(event.key.keysym.scancode);
-                    if(key != CHIP8_KEY_NONE) areKeysPressed[key] = true;
+                    keyPressed = chip8_map_keypad(event.key.keysym.scancode);
+                    keyRegistered = CHIP8_KEY_NONE;
                 }
             } else if(event.type == SDL_KEYUP) {
-                key = chip8_map_keypad(event.key.keysym.scancode);
-                if(key != CHIP8_KEY_NONE) areKeysPressed[key] = false;
+                keyPressed = CHIP8_KEY_NONE;
+                keyRegistered = chip8_map_keypad(event.key.keysym.scancode);
             }
         }
-
+        //printf("a che velocità vai?\n");
         currentTime = getNow();
         dt = currentTime - previousTime;
         previousTime = currentTime;
 
         chip8_updateTimers(&interpreter, &timerAccumulator, dt);
 
-        statement = chip8_fetch(&interpreter);
-        chip8_decodeAndExecute(&interpreter, statement, areKeysPressed);
+        for(int i = 0; i < interpreter.clockRate / 60; i++) {
+            statement = chip8_fetch(&interpreter);
+            chip8_decodeAndExecute(&interpreter, statement, &keyRegistered, keyPressed);
+        }
         
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
