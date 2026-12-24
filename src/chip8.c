@@ -1,5 +1,24 @@
 #include "../header/chip8.h"
 
+const byte FONT[CHIP8_KEYS_NUM*BYTES_IN_CHAR_SPRITE] = {
+    0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
+    0x20, 0x60, 0x20, 0x20, 0x70, // 1
+    0xF0, 0x10, 0xF0, 0x80, 0xF0, // 2
+    0xF0, 0x10, 0xF0, 0x10, 0xF0, // 3
+    0x90, 0x90, 0xF0, 0x10, 0x10, // 4
+    0xF0, 0x80, 0xF0, 0x10, 0xF0, // 5
+    0xF0, 0x80, 0xF0, 0x90, 0xF0, // 6
+    0xF0, 0x10, 0x20, 0x40, 0x40, // 7
+    0xF0, 0x90, 0xF0, 0x90, 0xF0, // 8
+    0xF0, 0x90, 0xF0, 0x10, 0xF0, // 9
+    0xF0, 0x90, 0xF0, 0x90, 0x90, // A
+    0xE0, 0x90, 0xE0, 0x90, 0xE0, // B
+    0xF0, 0x80, 0x80, 0x80, 0xF0, // C
+    0xE0, 0x90, 0x90, 0x90, 0xE0, // D
+    0xF0, 0x80, 0xF0, 0x80, 0xF0, // E
+    0xF0, 0x80, 0xF0, 0x80, 0x80  // F
+};
+
 void chip8_init(Chip8 *interpreter) {
     memset(interpreter, 0, sizeof(*interpreter));
     interpreter->stackPointer = CHIP8_MEMORY_SIZE;
@@ -134,13 +153,14 @@ stmt16_t chip8_fetch(Chip8* interpreter) {
     return statement;
 }
 
-void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, byte* keyRegistered, byte keyPressed) {
+void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, bool* keysRegistered, bool* keysPressed) {
     addr16_t poppedValue;
     uint16_t immediate;
     uint8_t randomNumber;
     byte carry;
     byte sum;
     byte subtraction;
+    byte key;
 
     byte n0 = statement & 0x0F;                    // bit 3..0
     byte n1 = (statement >> 4) & 0x0F;             // bit 7..4
@@ -306,12 +326,13 @@ void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, byte* keyReg
         } case 0xE: {
             switch(statement & 0x00FF) {
                 case 0x9E: {
-                    if(keyPressed == interpreter->registerFile[n2]) {
+                    key = interpreter->registerFile[n2];
+                    if(key < CHIP8_KEYS_NUM && keysPressed[key])
                         interpreter->pc += 2;
-                    }
                     break;
                 } case 0xA1: {
-                    if(keyPressed != interpreter->registerFile[n2]) {
+                    key = interpreter->registerFile[n2];
+                    if(key < CHIP8_KEYS_NUM && !keysPressed[key]) {
                         interpreter->pc += 2;
                     }
                     break;
@@ -333,11 +354,16 @@ void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, byte* keyReg
                     interpreter->indexRegister += interpreter->registerFile[n2];
                     break;
                 } case 0x0A: {
-                    if(*keyRegistered == CHIP8_KEY_NONE) {
+                    bool thereIsKeyRegistered = false;
+                    for(int i=0;i<16;i++) {
+                        if(keysRegistered[i]) {
+                            interpreter->registerFile[n2] = i;
+                            thereIsKeyRegistered = true;
+                            break;
+                        }
+                    }
+                    if(!thereIsKeyRegistered) {
                         interpreter->pc -= 2;
-                    } else {
-                        interpreter->registerFile[n2] = *keyRegistered;
-                        *keyRegistered = CHIP8_KEY_NONE;
                     }
                     break;
                 } case 0x29: {
@@ -373,14 +399,8 @@ void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, byte* keyReg
     }
 }
 
-void chip8_initTimers(Chip8* interpreter, double* timerAccumulator) {
-    interpreter->delayTimer = 0;
-    interpreter->soundTimer = 0;
-    *timerAccumulator = 0.0;
-}
-
 void chip8_updateTimers(Chip8* interpreter, double* timerAccumulator, double dt_seconds) {
-    const double tick_period = 1.0 / 60.0; // ~0.0166667 s (60 Hz)
+    const double tick_period = 1.0 / (double)CHIP8_REFRESH_HZ;
 
     *timerAccumulator += dt_seconds;
 
