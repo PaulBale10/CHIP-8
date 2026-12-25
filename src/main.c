@@ -1,30 +1,3 @@
-/*
-if(event.type == SDL_KEYDOWN) {
-                if(event.key.keysym.sym == SDLK_ESCAPE) {
-                    run = false;
-                } else {
-                    key = chip8_map_keypad(event.key.keysym.scancode);
-                    if(key != CHIP8_KEY_NONE) keysPressed[key] = true;
-                }
-            } else if(event.type == SDL_KEYUP) {
-                key = chip8_map_keypad(event.key.keysym.scancode);
-                if(key != CHIP8_KEY_NONE) keysPressed[key] = false;
-            }
-
-case 0x9E: {
-                    key = interpreter->registerFile[n2];
-                    if(key < CHIP8_KEYS_NUM && keysPressed[key])
-                        interpreter->pc += 2;
-                    break;
-                } case 0xA1: {
-                    key = interpreter->registerFile[n2];
-                    if(key < CHIP8_KEYS_NUM && !keysPressed[key]) {
-                        interpreter->pc += 2;
-                    }
-                    break;
-                }
-*/
-
 #include "../header/chip8.h"
 #include <SDL2/SDL.h>
 #include <stdio.h>
@@ -33,9 +6,9 @@ case 0x9E: {
 #include <time.h>
 
 int initSDLContext(SDL_Window** window, SDL_Renderer** renderer);
-void manageInput(SDL_Event* event, bool* run, byte* keyPressed, byte* keyRegistered);
+void manageInput(SDL_Event* event, bool* run, bool* keysPressed, bool* keysRegistered, bool* thereAreKeysRegistered);
+void turnOffKeysRegisteredInPreviousLoop(bool* keysRegistered, bool* thereAreKeysRegistered);
 double getNow();
-void turnOffKeysRegisteredInPreviousLoop(bool* keysRegistered);
 
 int main() {
     double timerAccumulator = 0.0;
@@ -43,7 +16,6 @@ int main() {
     double currentTime;
     double dt;
     stmt16_t statement;
-    byte key;
     bool thereAreKeysRegistered = false;
     bool keysPressed[16] = {false};
     bool keysRegistered[16] = {false};
@@ -75,27 +47,7 @@ int main() {
     
     bool run = true;
     while(run) {
-        while(SDL_PollEvent(&event) || thereAreKeysRegistered) {
-            turnOffKeysRegisteredInPreviousLoop(keysRegistered);
-
-            if(event.type == SDL_QUIT) {
-                run = false;
-            }
-            if(event.type == SDL_KEYDOWN) {
-                if(event.key.keysym.sym == SDLK_ESCAPE) {
-                    run = false;
-                } else {
-                    key = chip8_map_keypad(event.key.keysym.scancode);
-                    if(key != CHIP8_KEY_NONE) keysPressed[key] = true;
-                }
-            } else if(event.type == SDL_KEYUP) {
-                key = chip8_map_keypad(event.key.keysym.scancode);
-                if(key != CHIP8_KEY_NONE) {
-                    keysRegistered[key] = true;
-                    keysPressed[key] = false;
-                }
-            }
-        }
+        manageInput(&event, &run, keysPressed, keysRegistered, &thereAreKeysRegistered);
 
         currentTime = getNow();
         dt = currentTime - previousTime;
@@ -159,34 +111,43 @@ int initSDLContext(SDL_Window** window, SDL_Renderer** renderer) {
     return EXIT_SUCCESS;
 }
 
-void manageInput(SDL_Event* event, bool* run, byte* keyPressed, byte* keyRegistered) {
-    while(SDL_PollEvent(event)) {
+void manageInput(SDL_Event* event, bool* run, bool* keysPressed, bool* keysRegistered, bool* thereAreKeysRegistered) {
+    byte key;
+    
+    while(SDL_PollEvent(event) || *thereAreKeysRegistered) {
+        turnOffKeysRegisteredInPreviousLoop(keysRegistered, thereAreKeysRegistered);
+
         if(event->type == SDL_QUIT) {
             *run = false;
-        } else if(event->type == SDL_KEYDOWN) {
+        }
+        if(event->type == SDL_KEYDOWN) {
             if(event->key.keysym.sym == SDLK_ESCAPE) {
                 *run = false;
             } else {
-                *keyPressed = chip8_map_keypad(event->key.keysym.scancode);
-                *keyRegistered = CHIP8_KEY_NONE;
+                key = chip8_map_keypad(event->key.keysym.scancode);
+                if(key != CHIP8_KEY_NONE) keysPressed[key] = true;
             }
         } else if(event->type == SDL_KEYUP) {
-            *keyPressed = CHIP8_KEY_NONE;
-            *keyRegistered = chip8_map_keypad(event->key.keysym.scancode);
+            key = chip8_map_keypad(event->key.keysym.scancode);
+            if(key != CHIP8_KEY_NONE) {
+                keysRegistered[key] = true;
+                keysPressed[key] = false;
+            }
         }
     }
+}
+
+void turnOffKeysRegisteredInPreviousLoop(bool* keysRegistered, bool* thereAreKeysRegistered) {
+    for(int i=0;i<16;i++) {
+        if(keysRegistered[i]) {
+            keysRegistered[i] = false;
+        }
+    }
+    *thereAreKeysRegistered = false;
 }
 
 double getNow() {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
-}
-
-void turnOffKeysRegisteredInPreviousLoop(bool* keysRegistered) {
-    for(int i=0;i<16;i++) {
-        if(keysRegistered[i]) {
-            keysRegistered[i] = false;
-        }
-    }
 }

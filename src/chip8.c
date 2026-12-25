@@ -161,6 +161,7 @@ void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, bool* keysRe
     byte sum;
     byte subtraction;
     byte key;
+    bool thereIsKeyRegistered = false;
 
     byte n0 = statement & 0x0F;                    // bit 3..0
     byte n1 = (statement >> 4) & 0x0F;             // bit 7..4
@@ -354,7 +355,6 @@ void chip8_decodeAndExecute(Chip8* interpreter, stmt16_t statement, bool* keysRe
                     interpreter->indexRegister += interpreter->registerFile[n2];
                     break;
                 } case 0x0A: {
-                    bool thereIsKeyRegistered = false;
                     for(int i=0;i<16;i++) {
                         if(keysRegistered[i]) {
                             interpreter->registerFile[n2] = i;
